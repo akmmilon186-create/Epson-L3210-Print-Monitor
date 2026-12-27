@@ -13,14 +13,17 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Compile Windows x64 EXE
-        shell: cmd
-        run: |
-          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /out:EpsonPrintMonitor.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Printing.dll /r:WindowsBase.dll Program.cs
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build Windows x64 EXE
+        run: dotnet build EpsonPrintMonitor.csproj --configuration Release
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
           name: Epson-L3210-Print-Monitor-Windows-x64
-          path: EpsonPrintMonitor.exe
+          path: bin/Release/net48/EpsonPrintMonitor.exe
           if-no-files-found: error
