@@ -147,10 +147,10 @@ namespace EpsonPrintMonitor
                     }
 
                     // Some drivers remove completed jobs immediately. Require
-                    // 2 seconds of continuous absence before marking completion.
+                    // two consecutive 500ms polls of absence before marking completion.
                     if (missingSince == DateTime.MinValue)
                         missingSince = DateTime.Now;
-                    if ((DateTime.Now - missingSince).TotalSeconds < 2.0)
+                    if ((DateTime.Now - missingSince).TotalSeconds < 0.5)
                         return;
 
                     FinishPrint();
