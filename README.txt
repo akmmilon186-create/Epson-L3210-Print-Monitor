@@ -1,24 +1,33 @@
-Epson L3210 Print Monitor — GitHub Actions build package
+Epson L3210 Print Monitor - Updated Source Package
 
-This package contains:
-- Program.cs: compact 280x132 popup with ten locally drawn nature themes.
-- .github/workflows/build-windows-exe.yml: GitHub Actions workflow to compile a Windows x64 EXE.
-- Build.bat: local Windows build option.
+Target:
+- Windows 7 64-bit
+- Epson L3210
+- .NET Framework 4.x compiler available on Windows
 
-GitHub build:
-1. Create a new GitHub repository.
-2. Upload all files and folders from this ZIP (including hidden .github folder).
-3. Open the repository's Actions tab.
-4. Select "Build Epson Print Monitor (Windows EXE)" and click Run workflow,
-   or push to main/master.
-5. When the run is green, open the completed workflow run and download the
-   artifact named Epson-L3210-Print-Monitor-Windows-x64.
+Changes in this revision:
+1. Ten visibly different illustrated nature scenes are drawn (mustard field, rice field,
+   mountains, river, sunflowers, forest, mango orchard, water-lily pond, sunset, meadow).
+2. Theme changes every 2 seconds.
+3. The popup filters for Epson L3210 queues and ignores jobs that are only waiting.
+4. It shows page progress only when the Windows print queue reports PagesPrinted > 0.
+   If the driver reports the total but does not update printed pages, the popup says so
+   and uses an indeterminate progress bar. It does not invent a page number.
+5. Popup remains configured for bottom-right placement and closes 2 seconds after
+   the print job disappears from the active queue.
 
-Compatibility and limitations:
-- Built as a .NET Framework 4.x Windows desktop application and x64.
-- Intended for Windows 7 64-bit, but must be tested on the target PC.
-- Page totals/progress are only displayed if the printer driver reports them
-  to the Windows print spooler. The app does not fabricate page counts.
-- Popup is hidden until a print job is detected and closes 2 seconds after
-  the queue reports the job has ended.
-- Ten illustrated nature themes rotate every 2 seconds while the app runs.
+Important limitation:
+The current-page display depends on the Epson driver / Windows print spooler reporting
+NumberOfPagesPrinted correctly. If the driver does not expose or update that value,
+software cannot guarantee an exact live physical-page count from this queue interface.
+In that case this build intentionally displays an explanatory message instead of a
+misleading 0/N or guessed number.
+
+Build locally:
+Run Build.bat on a Windows machine with the .NET Framework 64-bit compiler installed.
+The executable will be created as EpsonPrintMonitor.exe in the same folder.
+
+GitHub Actions:
+Upload the contents of this folder to the repository root (Program.cs, Build.bat,
+README.txt, and .github/workflows/build-windows-exe.yml), then run the
+"Build Epson Print Monitor (Windows EXE)" workflow.
