@@ -20,17 +20,17 @@ jobs:
         shell: pwsh
         run: |
           $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          $management = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\System.Management.dll"
+          $refDir = "${env:ProgramFiles(x86)}\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8"
 
           if (!(Test-Path $compiler)) {
             throw "C# compiler not found."
           }
 
-          if (!(Test-Path $management)) {
-            throw "System.Management.dll not found."
+          if (!(Test-Path "$refDir\ReachFramework.dll")) {
+            throw "ReachFramework.dll not found."
           }
 
-          & $compiler /nologo /target:winexe /platform:x64 /out:EpsonPrintMonitor.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:$management Program.cs
+          & $compiler /nologo /target:winexe /platform:x64 /out:EpsonPrintMonitor.exe /reference:"$refDir\System.dll" /reference:"$refDir\System.Drawing.dll" /reference:"$refDir\System.Windows.Forms.dll" /reference:"$refDir\System.Management.dll" /reference:"$refDir\ReachFramework.dll" /reference:"$refDir\WindowsBase.dll" Program.cs
 
           if ($LASTEXITCODE -ne 0) {
             throw "EXE build failed."
