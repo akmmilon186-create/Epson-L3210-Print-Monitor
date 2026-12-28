@@ -4,26 +4,36 @@ name: Build Epson Print Monitor (Windows EXE)
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - master
 
 jobs:
   build:
     runs-on: windows-2022
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 8.0.x
+      - name: Build Windows 7 x64 EXE
+        shell: pwsh
+        run: |
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 
-      - name: Build Windows x64 EXE
-        run: dotnet build EpsonPrintMonitor.csproj --configuration Release
+          if (!(Test-Path $compiler)) {
+            throw ".NET Framework C# compiler not found."
+          }
 
-      - name: Upload EXE
+          & $compiler /nologo /target:winexe /platform:x64 /out:EpsonPrintMonitor.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Printing.dll /r:WindowsBase.dll Program.cs
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "EXE build failed."
+          }
+
+      - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
         with:
           name: Epson-L3210-Print-Monitor-Windows-x64
-          path: bin/Release/net48/EpsonPrintMonitor.exe
+          path: EpsonPrintMonitor.exe
           if-no-files-found: error
