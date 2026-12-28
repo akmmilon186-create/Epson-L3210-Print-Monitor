@@ -187,7 +187,7 @@ namespace EpsonPrintMonitor
                                 job.Refresh();
                                 PrintJobStatus st = job.JobStatus;
                                 // Do not open the popup for a job that is merely waiting in the queue.
-                                bool active = (st & (PrintJobStatus.Printing | PrintJobStatus.Rendering)) != 0;
+                                bool active = (st & (PrintJobStatus.Printing | PrintJobStatus.Spooling)) != 0;
                                 if (job.IsCompleted || job.IsDeleted || job.IsPrinted)
                                     active = false;
 
