@@ -22,15 +22,39 @@ jobs:
           $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           $refDir = "${env:ProgramFiles(x86)}\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8"
 
-          if (!(Test-Path $compiler)) {
-            throw "C# compiler not found."
+          $references = @(
+            "mscorlib.dll",
+            "System.dll",
+            "System.Core.dll",
+            "System.Drawing.dll",
+            "System.Windows.Forms.dll",
+            "System.Management.dll",
+            "ReachFramework.dll",
+            "WindowsBase.dll"
+          )
+
+          foreach ($ref in $references) {
+            if (!(Test-Path "$refDir\$ref")) {
+              throw "Missing reference: $ref"
+            }
           }
 
-          if (!(Test-Path "$refDir\ReachFramework.dll")) {
-            throw "ReachFramework.dll not found."
+          $argsList = @(
+            "/noconfig",
+            "/nostdlib+",
+            "/nologo",
+            "/target:winexe",
+            "/platform:x64",
+            "/out:EpsonPrintMonitor.exe"
+          )
+
+          foreach ($ref in $references) {
+            $argsList += "/reference:$refDir\$ref"
           }
 
-          & $compiler /nologo /target:winexe /platform:x64 /out:EpsonPrintMonitor.exe /reference:"$refDir\System.dll" /reference:"$refDir\System.Drawing.dll" /reference:"$refDir\System.Windows.Forms.dll" /reference:"$refDir\System.Management.dll" /reference:"$refDir\ReachFramework.dll" /reference:"$refDir\WindowsBase.dll" Program.cs
+          $argsList += "Program.cs"
+
+          & $compiler @argsList
 
           if ($LASTEXITCODE -ne 0) {
             throw "EXE build failed."
