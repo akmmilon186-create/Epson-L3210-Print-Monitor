@@ -189,19 +189,15 @@ namespace EpsonPrintMonitor
             statusLabel.Text = "PRINTING";
             statusLabel.BackColor = Color.FromArgb(35, 145, 75);
 
-            if (current.TotalPages > 0 && current.PagesPrinted > 0)
+            if (current.TotalPages > 0)
             {
+                // NumberOfPagesPrinted can legitimately be zero at the start.
+                // Display the driver's reported value without guessing or adding one.
                 int done = Math.Max(0, Math.Min(current.PagesPrinted, current.TotalPages));
                 progressLabel.Text = "মুদ্রিত পৃষ্ঠা " + done + " / " + current.TotalPages;
                 progressBar.Style = ProgressBarStyle.Continuous;
                 progressBar.Value = Math.Max(0, Math.Min(100, (int)(100.0 * done / current.TotalPages)));
-                detailLabel.Text = "মোট পৃষ্ঠা: " + current.TotalPages + "   মুদ্রিত: " + done;
-            }
-            else if (current.TotalPages > 0)
-            {
-                progressLabel.Text = "মোট পৃষ্ঠা: " + current.TotalPages;
-                progressBar.Style = ProgressBarStyle.Marquee;
-                detailLabel.Text = "বর্তমান পৃষ্ঠা ড্রাইভার জানাচ্ছে না।";
+                detailLabel.Text = "মোট পৃষ্ঠা: " + current.TotalPages + "   সম্পন্ন: " + done;
             }
             else
             {
@@ -247,7 +243,9 @@ namespace EpsonPrintMonitor
                             {
                                 job.Refresh();
                                 PrintJobStatus st = job.JobStatus;
-                                bool active = (st & (PrintJobStatus.Printing | PrintJobStatus.Spooling)) != 0;
+                                // Open the popup only after Windows reports that the job is actually printing.
+                                // Spooling jobs are still waiting in the queue and are not live print progress.
+                                bool active = (st & PrintJobStatus.Printing) != 0;
                                 bool terminal = job.IsCompleted || job.IsDeleted || job.IsPrinted;
                                 result.Add(new JobSnapshot {
                                     JobId = job.JobIdentifier,
