@@ -1,33 +1,24 @@
-Epson L3210 Print Monitor - Updated Source Package
+Epson L3210 Print Monitor - Complete Source Package
 
-Target:
-- Windows 7 64-bit
-- Epson L3210
-- .NET Framework 4.x compiler available on Windows
+Included:
+- Program.cs
+- Build.bat
+- README.txt
+- .github/workflows/build-windows-exe.yml
 
-Changes in this revision:
-1. Ten visibly different illustrated nature scenes are drawn (mustard field, rice field,
-   mountains, river, sunflowers, forest, mango orchard, water-lily pond, sunset, meadow).
-2. Theme changes every 2 seconds.
-3. The popup filters for Epson L3210 queues and ignores jobs that are only waiting.
-4. It shows page progress only when the Windows print queue reports PagesPrinted > 0.
-   If the driver reports the total but does not update printed pages, the popup says so
-   and uses an indeterminate progress bar. It does not invent a page number.
-5. Popup remains configured for bottom-right placement and closes 2 seconds after
-   the print job disappears from the active queue.
+GitHub build:
+1. Upload/replace these files in the repository root, preserving the .github/workflows folder path.
+2. Commit changes to main.
+3. Open Actions and run "Build Epson Print Monitor (Windows EXE)".
+4. Download the artifact named Epson-L3210-Print-Monitor-Windows-x64.
 
-Important limitation:
-The current-page display depends on the Epson driver / Windows print spooler reporting
-NumberOfPagesPrinted correctly. If the driver does not expose or update that value,
-software cannot guarantee an exact live physical-page count from this queue interface.
-In that case this build intentionally displays an explanatory message instead of a
-misleading 0/N or guessed number.
+Build references:
+The source uses System.Printing (LocalPrintServer, PrintQueue and PrintSystemJobInfo).
+The workflow explicitly references System.Printing.dll, ReachFramework.dll and WindowsBase.dll
+from the .NET Framework 4.8 reference assemblies, along with the standard framework assemblies.
 
-Build locally:
-Run Build.bat on a Windows machine with the .NET Framework 64-bit compiler installed.
-The executable will be created as EpsonPrintMonitor.exe in the same folder.
-
-GitHub Actions:
-Upload the contents of this folder to the repository root (Program.cs, Build.bat,
-README.txt, and .github/workflows/build-windows-exe.yml), then run the
-"Build Epson Print Monitor (Windows EXE)" workflow.
+Important:
+This package has not been compiled or tested on the user's Windows 7 PC in this session.
+Exact live page progress still depends on what the Epson driver reports to the Windows print queue.
+If the driver does not update the printed-page count, exact live physical page progress cannot
+be guaranteed. The application should not invent page counts.
