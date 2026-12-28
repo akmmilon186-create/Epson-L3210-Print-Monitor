@@ -16,53 +16,37 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore project
+        shell: pwsh
+        run: |
+          dotnet restore EpsonPrintMonitor.csproj
+          if ($LASTEXITCODE -ne 0) {
+            throw "Restore failed"
+          }
+
       - name: Build Windows 7 x64 EXE
         shell: pwsh
         run: |
-          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          $refDir = "${env:ProgramFiles(x86)}\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8"
-
-          $references = @(
-            "mscorlib.dll",
-            "System.dll",
-            "System.Core.dll",
-            "System.Drawing.dll",
-            "System.Windows.Forms.dll",
-            "System.Management.dll",
-            "ReachFramework.dll",
-            "WindowsBase.dll"
-          )
-
-          foreach ($ref in $references) {
-            if (!(Test-Path "$refDir\$ref")) {
-              throw "Missing reference: $ref"
-            }
-          }
-
-          $argsList = @(
-            "/noconfig",
-            "/nostdlib+",
-            "/nologo",
-            "/target:winexe",
-            "/platform:x64",
-            "/out:EpsonPrintMonitor.exe"
-          )
-
-          foreach ($ref in $references) {
-            $argsList += "/reference:$refDir\$ref"
-          }
-
-          $argsList += "Program.cs"
-
-          & $compiler @argsList
+          dotnet build EpsonPrintMonitor.csproj --configuration Release --no-restore
 
           if ($LASTEXITCODE -ne 0) {
-            throw "EXE build failed."
+            throw "Build failed"
           }
 
-      - name: Upload EXE artifact
+          $exe = "bin/Release/net48/EpsonPrintMonitor.exe"
+
+          if (!(Test-Path $exe)) {
+            throw "EXE file not found"
+          }
+
+      - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
           name: Epson-L3210-Print-Monitor-Windows-x64
-          path: EpsonPrintMonitor.exe
+          path: bin/Release/net48/EpsonPrintMonitor.exe
           if-no-files-found: error
