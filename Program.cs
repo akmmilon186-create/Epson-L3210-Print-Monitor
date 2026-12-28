@@ -13,9 +13,35 @@ namespace EpsonPrintMonitor
         [STAThread]
         static void Main()
         {
+            // Register for the current Windows user so the monitor starts again
+            // automatically after sign-in/restart. No administrator rights required.
+            RegisterStartup();
+
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MonitorForm());
+        }
+
+        private static void RegisterStartup()
+        {
+            try
+            {
+                string runKey = @"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+                using (Microsoft.Win32.RegistryKey key =
+                    Microsoft.Win32.Registry.CurrentUser.OpenSubKey(runKey, true) ??
+                    Microsoft.Win32.Registry.CurrentUser.CreateSubKey(runKey))
+                {
+                    if (key != null)
+                    {
+                        string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                        key.SetValue("EpsonL3210PrintMonitor", "\\"" + exePath + "\\"");
+                    }
+                }
+            }
+            catch
+            {
+                // If Windows policy blocks startup registration, the app can still run manually.
+            }
         }
     }
 
