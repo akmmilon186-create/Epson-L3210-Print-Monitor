@@ -1,24 +1,26 @@
-Epson L3210 Print Monitor - Complete Source Package
+Epson L3210 Print Monitor - Updated Complete Source
 
-Included:
+Replace these files in the repository root:
 - Program.cs
+- EpsonPrintMonitor.csproj
 - Build.bat
 - README.txt
 - .github/workflows/build-windows-exe.yml
 
-GitHub build:
-1. Upload/replace these files in the repository root, preserving the .github/workflows folder path.
-2. Commit changes to main.
-3. Open Actions and run "Build Epson Print Monitor (Windows EXE)".
-4. Download the artifact named Epson-L3210-Print-Monitor-Windows-x64.
+Keep the workflow path exactly:
+.github/workflows/build-windows-exe.yml
 
-Build references:
-The source uses System.Printing (LocalPrintServer, PrintQueue and PrintSystemJobInfo).
-The workflow explicitly references System.Printing.dll, ReachFramework.dll and WindowsBase.dll
-from the .NET Framework 4.8 reference assemblies, along with the standard framework assemblies.
+This build uses the .NET SDK/MSBuild and the .NET Framework 4.8 reference assemblies
+NuGet package. It avoids calling csc.exe directly and manually assembling framework
+reference paths. The project targets .NET Framework 4.8, x64, Windows Forms and WPF
+references required by System.Printing.
 
-Important:
-This package has not been compiled or tested on the user's Windows 7 PC in this session.
-Exact live page progress still depends on what the Epson driver reports to the Windows print queue.
-If the driver does not update the printed-page count, exact live physical page progress cannot
-be guaranteed. The application should not invent page counts.
+GitHub:
+1. Extract this ZIP.
+2. Upload/replace all five items above, preserving the .github/workflows folder.
+3. Commit to main.
+4. Open Actions and inspect the newest run.
+
+The source has not been compiled or tested on the user's Windows 7 computer in this session.
+A successful CI build does not prove accurate page counts: live printed-page progress still
+depends on the Epson driver exposing updated page information.
