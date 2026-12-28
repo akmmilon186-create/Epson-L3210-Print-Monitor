@@ -53,7 +53,8 @@ namespace EpsonPrintMonitor
         private readonly Label titleLabel, statusLabel, progressLabel, detailLabel, footerLabel;
         private readonly ProgressBar progressBar;
         private int themeIndex;
-        private bool wasPrinting;
+        private int trackedJobId = -1;
+        private DateTime missingSince = DateTime.MinValue;
         private DateTime completedAt = DateTime.MinValue;
 
         public MonitorForm()
@@ -126,56 +127,44 @@ namespace EpsonPrintMonitor
         {
             try
             {
-                JobSnapshot current = ReadJobs().Where(j => j.IsActive)
-                    .OrderByDescending(j => j.Submitted).FirstOrDefault();
+                List<JobSnapshot> jobs = ReadJobs();
 
-                if (current != null)
+                // Follow the exact job after printing starts. Temporary status
+                // changes must not be treated as a completed print.
+                if (trackedJobId >= 0)
                 {
-                    wasPrinting = true;
-                    completedAt = DateTime.MinValue;
-                    ShowAtBottomRight();
-                    titleLabel.Text = "EPSON L3210";
-                    statusLabel.Text = "PRINTING";
-                    statusLabel.BackColor = Color.FromArgb(35, 145, 75);
+                    JobSnapshot tracked = jobs.FirstOrDefault(j => j.JobId == trackedJobId);
+                    if (tracked != null)
+                    {
+                        missingSince = DateTime.MinValue;
+                        if (tracked.IsTerminal)
+                        {
+                            FinishPrint();
+                            return;
+                        }
+                        ShowPrinting(tracked);
+                        return;
+                    }
 
-                    if (current.TotalPages > 0 && current.PagesPrinted > 0)
-                    {
-                        // Show only the page count actually reported by the Windows print queue.
-                        int done = Math.Max(0, Math.Min(current.PagesPrinted, current.TotalPages));
-                        progressLabel.Text = "মুদ্রিত পৃষ্ঠা " + done + " / " + current.TotalPages;
-                        progressBar.Style = ProgressBarStyle.Continuous;
-                        progressBar.Value = Math.Max(0, Math.Min(100, (int)(100.0 * done / current.TotalPages)));
-                        detailLabel.Text = "মোট পৃষ্ঠা: " + current.TotalPages + "   মুদ্রিত: " + done;
-                    }
-                    else if (current.TotalPages > 0)
-                    {
-                        // Some Epson drivers expose the total but never update NumberOfPagesPrinted.
-                        // Do not display a fabricated 0/total progress value.
-                        progressLabel.Text = "মোট পৃষ্ঠা: " + current.TotalPages;
-                        progressBar.Style = ProgressBarStyle.Marquee;
-                        detailLabel.Text = "বর্তমান পৃষ্ঠা ড্রাইভার জানাচ্ছে না।";
-                    }
-                    else
-                    {
-                        progressLabel.Text = "পৃষ্ঠা সংখ্যা পাওয়া যায়নি";
-                        progressBar.Style = ProgressBarStyle.Marquee;
-                        detailLabel.Text = "ড্রাইভার পৃষ্ঠা-তথ্য দিচ্ছে না।";
-                    }
-                    footerLabel.Text = "প্রকৃতি থিম প্রতি ২ সেকেন্ডে বদলাবে";
+                    // Some drivers remove completed jobs immediately. Require
+                    // 2 seconds of continuous absence before marking completion.
+                    if (missingSince == DateTime.MinValue)
+                        missingSince = DateTime.Now;
+                    if ((DateTime.Now - missingSince).TotalSeconds < 2.0)
+                        return;
+
+                    FinishPrint();
                     return;
                 }
 
-                if (wasPrinting)
+                JobSnapshot current = jobs.Where(j => j.IsActive && !j.IsTerminal)
+                    .OrderByDescending(j => j.Submitted).FirstOrDefault();
+                if (current != null)
                 {
-                    wasPrinting = false;
-                    completedAt = DateTime.Now;
-                    statusLabel.Text = "DONE";
-                    statusLabel.BackColor = Color.FromArgb(30, 105, 170);
-                    progressLabel.Text = "প্রিন্ট শেষ";
-                    detailLabel.Text = "প্রিন্ট কিউ থেকে কাজটি শেষ হয়েছে।";
-                    footerLabel.Text = "২ সেকেন্ড পর বন্ধ হবে";
-                    progressBar.Style = ProgressBarStyle.Continuous;
-                    progressBar.Value = 100;
+                    trackedJobId = current.JobId;
+                    missingSince = DateTime.MinValue;
+                    completedAt = DateTime.MinValue;
+                    ShowPrinting(current);
                     return;
                 }
 
@@ -187,7 +176,54 @@ namespace EpsonPrintMonitor
                     progressBar.Value = 0;
                 }
             }
-            catch { }
+            catch
+            {
+                // A transient queue read error must not close the popup.
+            }
+        }
+
+        private void ShowPrinting(JobSnapshot current)
+        {
+            ShowAtBottomRight();
+            titleLabel.Text = "EPSON L3210";
+            statusLabel.Text = "PRINTING";
+            statusLabel.BackColor = Color.FromArgb(35, 145, 75);
+
+            if (current.TotalPages > 0 && current.PagesPrinted > 0)
+            {
+                int done = Math.Max(0, Math.Min(current.PagesPrinted, current.TotalPages));
+                progressLabel.Text = "মুদ্রিত পৃষ্ঠা " + done + " / " + current.TotalPages;
+                progressBar.Style = ProgressBarStyle.Continuous;
+                progressBar.Value = Math.Max(0, Math.Min(100, (int)(100.0 * done / current.TotalPages)));
+                detailLabel.Text = "মোট পৃষ্ঠা: " + current.TotalPages + "   মুদ্রিত: " + done;
+            }
+            else if (current.TotalPages > 0)
+            {
+                progressLabel.Text = "মোট পৃষ্ঠা: " + current.TotalPages;
+                progressBar.Style = ProgressBarStyle.Marquee;
+                detailLabel.Text = "বর্তমান পৃষ্ঠা ড্রাইভার জানাচ্ছে না।";
+            }
+            else
+            {
+                progressLabel.Text = "পৃষ্ঠা সংখ্যা পাওয়া যায়নি";
+                progressBar.Style = ProgressBarStyle.Marquee;
+                detailLabel.Text = "ড্রাইভার পৃষ্ঠা-তথ্য দিচ্ছে না।";
+            }
+            footerLabel.Text = "প্রকৃতি থিম প্রতি ২ সেকেন্ডে বদলাবে";
+        }
+
+        private void FinishPrint()
+        {
+            trackedJobId = -1;
+            missingSince = DateTime.MinValue;
+            completedAt = DateTime.Now;
+            statusLabel.Text = "DONE";
+            statusLabel.BackColor = Color.FromArgb(30, 105, 170);
+            progressLabel.Text = "প্রিন্ট শেষ";
+            detailLabel.Text = "প্রিন্ট কিউ থেকে কাজটি শেষ হয়েছে।";
+            footerLabel.Text = "২ সেকেন্ড পর বন্ধ হবে";
+            progressBar.Style = ProgressBarStyle.Continuous;
+            progressBar.Value = 100;
         }
 
         private List<JobSnapshot> ReadJobs()
@@ -199,7 +235,6 @@ namespace EpsonPrintMonitor
                 {
                     try
                     {
-                        // Ignore unrelated printers: this monitor is for Epson L3210 only.
                         string printerName = queue.Name ?? String.Empty;
                         if (printerName.IndexOf("EPSON", StringComparison.OrdinalIgnoreCase) < 0 ||
                             printerName.IndexOf("L3210", StringComparison.OrdinalIgnoreCase) < 0)
@@ -212,16 +247,15 @@ namespace EpsonPrintMonitor
                             {
                                 job.Refresh();
                                 PrintJobStatus st = job.JobStatus;
-                                // Do not open the popup for a job that is merely waiting in the queue.
                                 bool active = (st & (PrintJobStatus.Printing | PrintJobStatus.Spooling)) != 0;
-                                if (job.IsCompleted || job.IsDeleted || job.IsPrinted)
-                                    active = false;
-
+                                bool terminal = job.IsCompleted || job.IsDeleted || job.IsPrinted;
                                 result.Add(new JobSnapshot {
+                                    JobId = job.JobIdentifier,
                                     TotalPages = Math.Max(0, job.NumberOfPages),
                                     PagesPrinted = Math.Max(0, job.NumberOfPagesPrinted),
                                     Submitted = job.TimeJobSubmitted,
-                                    IsActive = active
+                                    IsActive = active,
+                                    IsTerminal = terminal
                                 });
                             }
                             catch { }
@@ -235,9 +269,10 @@ namespace EpsonPrintMonitor
 
         private class JobSnapshot
         {
+            public int JobId;
             public int TotalPages, PagesPrinted;
             public DateTime Submitted;
-            public bool IsActive;
+            public bool IsActive, IsTerminal;
         }
     }
 
