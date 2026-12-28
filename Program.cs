@@ -26,7 +26,7 @@ namespace EpsonPrintMonitor
         {
             try
             {
-                string runKey = @"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+                string runKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
                 using (Microsoft.Win32.RegistryKey key =
                     Microsoft.Win32.Registry.CurrentUser.OpenSubKey(runKey, true) ??
                     Microsoft.Win32.Registry.CurrentUser.CreateSubKey(runKey))
@@ -34,7 +34,7 @@ namespace EpsonPrintMonitor
                     if (key != null)
                     {
                         string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
-                        key.SetValue("EpsonL3210PrintMonitor", "\\"" + exePath + "\\"");
+                        key.SetValue("EpsonL3210PrintMonitor", "\"" + exePath + "\"");
                     }
                 }
             }
