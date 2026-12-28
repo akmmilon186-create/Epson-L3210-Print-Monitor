@@ -1,26 +1,23 @@
-Epson L3210 Print Monitor - Updated Complete Source
+Epson L3210 Print Monitor - MSBuild source package
 
-Replace these files in the repository root:
+Replace these repository files:
 - Program.cs
 - EpsonPrintMonitor.csproj
 - Build.bat
 - README.txt
 - .github/workflows/build-windows-exe.yml
 
-Keep the workflow path exactly:
-.github/workflows/build-windows-exe.yml
+Keep .github/workflows/build-windows-exe.yml at exactly that path.
 
-This build uses the .NET SDK/MSBuild and the .NET Framework 4.8 reference assemblies
-NuGet package. It avoids calling csc.exe directly and manually assembling framework
-reference paths. The project targets .NET Framework 4.8, x64, Windows Forms and WPF
-references required by System.Printing.
+Important diagnosis:
+The linked GitHub Actions run still executed the old direct csc.exe workflow, and the
+checked-in project file was also still the older version. This package switches the
+workflow to the .NET SDK/MSBuild path and enables WPF references required by the
+System.Printing LocalPrintServer API through ReachFramework.
 
-GitHub:
-1. Extract this ZIP.
-2. Upload/replace all five items above, preserving the .github/workflows folder.
-3. Commit to main.
-4. Open Actions and inspect the newest run.
+After uploading/replacing all files, commit to main and verify the new run's log begins
+with "Setup .NET SDK" and "Restore and build .NET Framework 4.8 x64".
+If the log still shows "$compiler = ... csc.exe", the old workflow is still in the repository.
 
-The source has not been compiled or tested on the user's Windows 7 computer in this session.
-A successful CI build does not prove accurate page counts: live printed-page progress still
-depends on the Epson driver exposing updated page information.
+Not yet tested on the user's Windows 7 computer. Exact live page progress depends on
+the Epson driver reporting page information to the Windows print queue.
