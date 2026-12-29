@@ -16,5 +16,6 @@
   <ItemGroup>
     <Reference Include="System.Printing" />
     <Reference Include="ReachFramework" />
+    <Reference Include="System.Management" />
   </ItemGroup>
 </Project>
