@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
+using System.Management;
 using System.Printing;
 using System.Windows.Forms;
 
@@ -292,11 +293,73 @@ namespace EpsonPrintMonitor
                             }
                             catch { }
                         }
+
+                        // Fallback: query the Windows spooler's WMI PrintJob provider.
+                        // Some drivers expose page totals here even when System.Printing returns zero.
+                        ReadWmiJobs(printerName, printerMessage, result);
                     }
                     catch { }
                 }
             }
             return result;
+        }
+
+        private void ReadWmiJobs(string printerName, string printerMessage, List<JobSnapshot> result)
+        {
+            try
+            {
+                using (ManagementObjectSearcher searcher =
+                    new ManagementObjectSearcher("SELECT Name, JobId, TotalPages, PagesPrinted, JobStatus, Status FROM Win32_PrintJob"))
+                using (ManagementObjectCollection jobs = searcher.Get())
+                {
+                    foreach (ManagementObject item in jobs)
+                    {
+                        try
+                        {
+                            string name = Convert.ToString(item["Name"]) ?? String.Empty;
+                            int comma = name.LastIndexOf(',');
+                            if (comma <= 0 ||
+                                !name.Substring(0, comma).Trim().Equals(printerName, StringComparison.OrdinalIgnoreCase))
+                                continue;
+
+                            int id = Convert.ToInt32(item["JobId"]);
+                            int total = item["TotalPages"] == null ? 0 : Convert.ToInt32(item["TotalPages"]);
+                            int printed = item["PagesPrinted"] == null ? 0 : Convert.ToInt32(item["PagesPrinted"]);
+                            string jobStatus = Convert.ToString(item["JobStatus"]) ?? String.Empty;
+                            string status = Convert.ToString(item["Status"]) ?? String.Empty;
+                            bool active = jobStatus.IndexOf("Printing", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                          status.IndexOf("Printing", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                            JobSnapshot existing = result.FirstOrDefault(j => j.JobId == id);
+                            if (existing != null)
+                            {
+                                if (existing.TotalPages <= 0 && total > 0)
+                                    existing.TotalPages = total;
+                                if (total > 0)
+                                    existing.PagesPrinted = Math.Max(0, Math.Min(printed, total));
+                                existing.IsActive = existing.IsActive || active;
+                            }
+                            else
+                            {
+                                result.Add(new JobSnapshot {
+                                    JobId = id,
+                                    TotalPages = Math.Max(0, total),
+                                    PagesPrinted = Math.Max(0, printed),
+                                    Submitted = DateTime.Now,
+                                    IsActive = active,
+                                    IsTerminal = false,
+                                    PrinterMessage = printerMessage
+                                });
+                            }
+                        }
+                        catch { }
+                    }
+                }
+            }
+            catch
+            {
+                // WMI may be disabled or blocked; keep the normal PrintQueue results.
+            }
         }
 
         private string GetPrinterProblem(PrintQueueStatus status)
