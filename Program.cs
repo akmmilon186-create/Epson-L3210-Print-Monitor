@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
+using System.IO;
 using System.Management;
 using System.Printing;
 using System.Windows.Forms;
@@ -57,6 +58,8 @@ namespace EpsonPrintMonitor
         private int trackedJobId = -1;
         private DateTime missingSince = DateTime.MinValue;
         private DateTime completedAt = DateTime.MinValue;
+        private DateTime lastDiagnosticAt = DateTime.MinValue;
+        private string lastDiagnosticSignature = String.Empty;
 
         public MonitorForm()
         {
@@ -129,6 +132,7 @@ namespace EpsonPrintMonitor
             try
             {
                 List<JobSnapshot> jobs = ReadJobs();
+                WriteDiagnostic(jobs);
                 JobSnapshot printerState = jobs.FirstOrDefault(j => j.JobId == -1);
 
                 // Follow the exact job after printing starts. Temporary status
@@ -190,10 +194,48 @@ namespace EpsonPrintMonitor
                     progressBar.Value = 0;
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                WriteDiagnosticError(ex);
                 // A transient queue read error must not close the popup.
             }
+        }
+
+        // Diagnostic log deliberately excludes document titles, owners and document contents.
+        // It records only spooler state and page counters to help verify driver capabilities.
+        private void WriteDiagnostic(List<JobSnapshot> jobs)
+        {
+            try
+            {
+                string signature = String.Join(";", jobs.OrderBy(j => j.JobId).Select(j =>
+                    j.JobId + ":" + j.TotalPages + ":" + j.PagesPrinted + ":" + j.IsActive + ":" + j.IsTerminal + ":" + (j.PrinterMessage ?? String.Empty)));
+                if (signature == lastDiagnosticSignature &&
+                    (DateTime.Now - lastDiagnosticAt).TotalSeconds < 5) return;
+                lastDiagnosticSignature = signature;
+                lastDiagnosticAt = DateTime.Now;
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EpsonL3210PrintMonitor");
+                Directory.CreateDirectory(dir);
+                string path = Path.Combine(dir, "monitor-diagnostics.log");
+                FileInfo info = new FileInfo(path);
+                if (info.Exists && info.Length > 256 * 1024) File.WriteAllText(path, String.Empty);
+                string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " | jobs=" + jobs.Count +
+                    " | " + signature + Environment.NewLine;
+                File.AppendAllText(path, line);
+            }
+            catch { }
+        }
+
+        private void WriteDiagnosticError(Exception ex)
+        {
+            try
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EpsonL3210PrintMonitor");
+                Directory.CreateDirectory(dir);
+                string path = Path.Combine(dir, "monitor-diagnostics.log");
+                File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") +
+                    " | monitor-error=" + ex.GetType().Name + Environment.NewLine);
+            }
+            catch { }
         }
 
         private void ShowPrinting(JobSnapshot current)
