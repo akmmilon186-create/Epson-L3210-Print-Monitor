@@ -12,10 +12,10 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+    <PackageReference Include="System.Management" Version="8.0.0" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Printing" />
     <Reference Include="ReachFramework" />
-    <Reference Include="System.Management" />
   </ItemGroup>
 </Project>
