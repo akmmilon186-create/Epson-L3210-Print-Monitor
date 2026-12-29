@@ -128,6 +128,7 @@ namespace EpsonPrintMonitor
             try
             {
                 List<JobSnapshot> jobs = ReadJobs();
+                JobSnapshot printerState = jobs.FirstOrDefault(j => j.JobId == -1);
 
                 // Follow the exact job after printing starts. Temporary status
                 // changes must not be treated as a completed print.
@@ -137,12 +138,24 @@ namespace EpsonPrintMonitor
                     if (tracked != null)
                     {
                         missingSince = DateTime.MinValue;
+                        if (!String.IsNullOrEmpty(tracked.PrinterMessage))
+                        {
+                            ShowPrinterProblem(tracked.PrinterMessage);
+                            return;
+                        }
                         if (tracked.IsTerminal)
                         {
                             FinishPrint();
                             return;
                         }
                         ShowPrinting(tracked);
+                        return;
+                    }
+
+                    // Never call a job complete while Windows reports a printer fault.
+                    if (printerState != null && !String.IsNullOrEmpty(printerState.PrinterMessage))
+                    {
+                        ShowPrinterProblem(printerState.PrinterMessage);
                         return;
                     }
 
@@ -157,7 +170,7 @@ namespace EpsonPrintMonitor
                     return;
                 }
 
-                JobSnapshot current = jobs.Where(j => j.IsActive && !j.IsTerminal)
+                JobSnapshot current = jobs.Where(j => j.JobId >= 0 && j.IsActive && !j.IsTerminal)
                     .OrderByDescending(j => j.Submitted).FirstOrDefault();
                 if (current != null)
                 {
@@ -189,6 +202,12 @@ namespace EpsonPrintMonitor
             statusLabel.Text = "PRINTING";
             statusLabel.BackColor = Color.FromArgb(35, 145, 75);
 
+            if (!String.IsNullOrEmpty(current.PrinterMessage))
+            {
+                ShowPrinterProblem(current.PrinterMessage);
+                return;
+            }
+
             if (current.TotalPages > 0)
             {
                 // NumberOfPagesPrinted can legitimately be zero at the start.
@@ -206,6 +225,17 @@ namespace EpsonPrintMonitor
                 detailLabel.Text = "ড্রাইভার পৃষ্ঠা-তথ্য দিচ্ছে না।";
             }
             footerLabel.Text = "প্রকৃতি থিম প্রতি ২ সেকেন্ডে বদলাবে";
+        }
+
+        private void ShowPrinterProblem(string message)
+        {
+            ShowAtBottomRight();
+            statusLabel.Text = "ERROR";
+            statusLabel.BackColor = Color.FromArgb(180, 45, 35);
+            progressLabel.Text = "প্রিন্টার সমস্যা";
+            detailLabel.Text = message;
+            footerLabel.Text = "সমস্যা ঠিক হলে প্রিন্ট চলবে";
+            progressBar.Style = ProgressBarStyle.Marquee;
         }
 
         private void FinishPrint()
@@ -237,6 +267,9 @@ namespace EpsonPrintMonitor
                             continue;
 
                         queue.Refresh();
+                        string printerMessage = GetPrinterProblem(queue.QueueStatus);
+                        result.Add(new JobSnapshot { JobId = -1, PrinterMessage = printerMessage });
+
                         foreach (PrintSystemJobInfo job in queue.GetPrintJobInfoCollection())
                         {
                             try
@@ -253,7 +286,8 @@ namespace EpsonPrintMonitor
                                     PagesPrinted = Math.Max(0, job.NumberOfPagesPrinted),
                                     Submitted = job.TimeJobSubmitted,
                                     IsActive = active,
-                                    IsTerminal = terminal
+                                    IsTerminal = terminal,
+                                    PrinterMessage = printerMessage
                                 });
                             }
                             catch { }
@@ -265,8 +299,28 @@ namespace EpsonPrintMonitor
             return result;
         }
 
+        private string GetPrinterProblem(PrintQueueStatus status)
+        {
+            if ((status & PrintQueueStatus.Offline) != 0)
+                return "প্রিন্টার Offline — চালু ও USB সংযোগ দেখুন";
+            if ((status & PrintQueueStatus.NotAvailable) != 0)
+                return "প্রিন্টার পাওয়া যাচ্ছে না — USB সংযোগ পরীক্ষা করুন";
+            if ((status & PrintQueueStatus.PaperOut) != 0)
+                return "কাগজ শেষ — কাগজ দিন";
+            if ((status & PrintQueueStatus.PaperProblem) != 0)
+                return "কাগজে সমস্যা — কাগজের পথ পরীক্ষা করুন";
+            if ((status & PrintQueueStatus.DoorOpen) != 0)
+                return "প্রিন্টারের কভার বন্ধ করুন";
+            if ((status & PrintQueueStatus.UserIntervention) != 0)
+                return "প্রিন্টারে ব্যবহারকারীর ব্যবস্থা প্রয়োজন";
+            if ((status & PrintQueueStatus.Error) != 0)
+                return "Windows প্রিন্টার Error জানিয়েছে";
+            return String.Empty;
+        }
+
         private class JobSnapshot
         {
+            public string PrinterMessage;
             public int JobId;
             public int TotalPages, PagesPrinted;
             public DateTime Submitted;
